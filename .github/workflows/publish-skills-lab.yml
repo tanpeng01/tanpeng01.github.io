@@ -1,0 +1,31 @@
+name: publish-skills-lab
+
+on:
+  push:
+    paths:
+      - '.github/workflows/publish-skills-lab.yml'
+      - 'skills-lab/**'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch published page and strip host shell
+        run: |
+          curl -fsSL "https://4mmc0z3dbh7u3.doubao.link/app/app_17n0fqczehu" -o raw.html
+          python3 strip_skills_lab.py raw.html skills-lab/index.html
+          rm -f raw.html
+          ls -l skills-lab/index.html
+      - name: Commit and push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add skills-lab/index.html
+          git commit -m "publish skills lab page [skip ci]" || true
+          git push || true
