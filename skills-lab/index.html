@@ -1,0 +1,1675 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="MengTo/Skills 五个 Skill 的规约解析与四合一交互 Demo：粒子消散、3D 特性物件、交互式地形、渐变边框手电，以及 video-to-superprompt 方法说明。">
+<title>Skill 实验场 · MengTo Skills 五合一</title>
+<link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Noto+Sans+SC:wght@400;500;700;900&display=swap">
+<style>
+/* ============================================================
+   全局：色板 / 排版 / 基础控件
+   ============================================================ */
+:root{
+  --bg:#070c12;
+  --panel:#0d1a26;
+  --line:rgba(120,170,200,.16);
+  --line-strong:rgba(130,190,220,.32);
+  --ink:#e9f2f6;
+  --muted:#93a8ba;
+  --dim:#5c7488;
+  --teal:#7de0cf;
+  --cyan:#9ad8f6;
+  --amber:#ffb56b;
+  --radius:20px;
+  --mono:ui-monospace,"SFMono-Regular",Menlo,Consolas,"Liberation Mono",monospace;
+}
+*{box-sizing:border-box}
+html{color-scheme:dark;scroll-behavior:smooth}
+body{
+  margin:0;color:var(--ink);background:
+    radial-gradient(1200px 700px at 82% -10%,#13293b 0%,transparent 60%),
+    radial-gradient(900px 620px at -8% 32%,#0f2130 0%,transparent 58%),
+    var(--bg);
+  font:16px/1.65 "Noto Sans SC",-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+  -webkit-font-smoothing:antialiased;
+  text-rendering:optimizeLegibility;
+}
+@media (prefers-reduced-motion: reduce){
+  html{scroll-behavior:auto}
+  *,*::before,*::after{animation-duration:0s!important;transition-duration:0s!important}
+}
+h1,h2,h3,p{margin:0}
+button{font:inherit;color:inherit}
+canvas{display:block}
+[hidden]{display:none!important}
+.skip{position:absolute;left:-999px;top:0;z-index:100;background:var(--teal);color:#06222a;padding:10px 16px;border-radius:0 0 10px 0;text-decoration:none}
+.skip:focus{left:0}
+
+/* ============================================================
+   顶栏 HUD
+   ============================================================ */
+.topbar{
+  position:sticky;top:0;z-index:50;
+  display:flex;align-items:center;gap:12px;flex-wrap:wrap;
+  padding:10px clamp(16px,3vw,44px);
+  background:rgba(7,12,18,.8);
+  -webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);
+  border-bottom:1px solid var(--line);
+}
+.brand{font:600 12px/1 var(--mono);letter-spacing:.16em;color:var(--teal);white-space:nowrap}
+.brand i{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--teal);margin-right:8px;vertical-align:1px;box-shadow:0 0 12px var(--teal)}
+.hud{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}
+.chip{
+  font:500 11px/1 var(--mono);letter-spacing:.03em;
+  padding:6px 9px;border-radius:999px;border:1px solid var(--line);
+  color:var(--muted);white-space:nowrap;
+}
+.chip.ok{color:#a6efe2;border-color:rgba(125,224,207,.36)}
+.chip.warn{color:#ffcf9b;border-color:rgba(255,181,107,.42)}
+.chip.bad{color:#ff9aa2;border-color:rgba(255,154,162,.42)}
+
+/* ============================================================
+   按钮
+   ============================================================ */
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  border:1px solid var(--line-strong);
+  background:rgba(18,34,48,.72);
+  color:var(--ink);padding:9px 17px;border-radius:999px;cursor:pointer;
+  font-size:13.5px;line-height:1.2;
+  transition:background .18s,border-color .18s,color .18s;
+}
+.btn:hover{background:rgba(27,50,66,.9);border-color:rgba(125,224,207,.52)}
+.btn:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid var(--teal);outline-offset:3px}
+.btn[aria-pressed="true"]{background:var(--teal);color:#07222a;border-color:transparent}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.small{font-size:12px;padding:6px 12px}
+
+/* ============================================================
+   版式
+   ============================================================ */
+main{max-width:1460px;margin:0 auto;padding:0 clamp(18px,4vw,64px)}
+.hero{padding:clamp(52px,9vh,118px) 0 clamp(34px,6vh,60px);display:grid;gap:20px}
+.eyebrow{font:500 12px/1.5 var(--mono);letter-spacing:.18em;text-transform:uppercase;color:var(--teal);margin:0}
+h1{font-size:clamp(44px,8.2vw,114px);line-height:.98;letter-spacing:-.035em;font-weight:900;margin:0}
+h1 em{font-style:normal;color:var(--amber)}
+.lede{max-width:66ch;color:var(--muted);font-size:clamp(15px,1.4vw,19px);margin:0}
+.nav{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
+.nav a{font-size:13px;padding:7px 13px;border:1px solid var(--line);border-radius:999px;color:var(--muted);text-decoration:none;transition:color .18s,border-color .18s}
+.nav a:hover{color:var(--ink);border-color:var(--line-strong)}
+
+.section{padding:clamp(46px,8vh,96px) 0;border-top:1px solid var(--line)}
+.section-head{display:grid;gap:12px;max-width:72ch;margin-bottom:clamp(22px,4vh,40px)}
+h2{font-size:clamp(30px,4.6vw,62px);line-height:1.05;letter-spacing:-.02em;font-weight:800;margin:0}
+.section-head p{color:var(--muted)}
+.notes{list-style:none;padding:0;margin:0;display:grid;gap:7px;font-size:14px;color:var(--muted)}
+.notes li{position:relative;padding-left:16px}
+.notes li::before{content:"";position:absolute;left:0;top:.68em;width:6px;height:6px;border-radius:50%;background:var(--teal);opacity:.8}
+.notes code,.inline-code{font:500 12.5px/1.4 var(--mono);color:#bfe3e1;background:rgba(125,224,207,.08);padding:1px 6px;border-radius:5px}
+
+.split{display:grid;grid-template-columns:minmax(250px,.78fr) minmax(0,1.42fr);gap:clamp(20px,3.2vw,52px);align-items:center}
+@media(max-width:900px){.split{grid-template-columns:1fr}}
+.stack{display:grid;gap:16px}
+.hint{font-size:13.5px;color:var(--dim);border-left:2px solid rgba(125,224,207,.35);padding-left:12px}
+
+/* ============================================================
+   画布舞台 / 静态降级
+   ============================================================ */
+figure{margin:0}
+.stage{position:relative;border-radius:var(--radius);border:1px solid var(--line);overflow:hidden;background:radial-gradient(ellipse at 49% 46%,#22384a,#0f1b27 62%,#0a121a)}
+.stage canvas.gl-only{display:block;width:100%;height:clamp(330px,56vh,560px);touch-action:pan-y;cursor:crosshair}
+.figcap{position:absolute;left:18px;bottom:14px;font:500 11px/1.4 var(--mono);letter-spacing:.1em;text-transform:uppercase;color:#9ec6c9;pointer-events:none}
+.gl-fallback{
+  display:none;width:100%;height:clamp(330px,56vh,560px);
+  align-items:center;justify-content:center;flex-direction:column;gap:14px;
+  color:var(--dim);font-size:13px;text-align:center;padding:24px;
+  background:radial-gradient(ellipse at 50% 40%,#1a2d3e,#0c1721 70%);
+}
+.gl-fallback svg{width:min(56%,300px);height:auto;opacity:.9}
+html.no-webgl .gl-only,html.force-static .gl-only{display:none!important}
+html.no-webgl .gl-fallback,html.force-static .gl-fallback{display:flex}
+
+/* ============================================================
+   02 · 3D 特性物件
+   ============================================================ */
+.obj-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+@media(max-width:880px){.obj-grid{grid-template-columns:1fr}}
+.obj-card{
+  position:relative;display:flex;flex-direction:column;min-width:0;overflow:hidden;
+  background:radial-gradient(ellipse at 50% 48%,#243448 0,#121e2b 55%,#0e1822 92%);
+  border:1px solid var(--line);border-radius:18px;padding:clamp(16px,2vw,28px);
+}
+.obj-card h3{margin:0 0 4px;font-size:clamp(20px,2.1vw,30px);font-weight:700;letter-spacing:-.01em}
+.obj-card p{margin:0;color:var(--muted);font-size:14px}
+.obj-card canvas.gl-only{width:100%;height:clamp(190px,29vh,300px);display:block}
+.obj-card .gl-fallback{height:clamp(190px,29vh,300px)}
+.obj-unit{margin-top:6px;font:500 11px/1.4 var(--mono);color:var(--dim);letter-spacing:.08em}
+.turn-btn{position:absolute;right:14px;bottom:14px;font-size:12px;padding:6px 13px}
+
+/* ============================================================
+   03 · 交互式地形
+   ============================================================ */
+.topo-bar{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:12px}
+.tabs,.years{display:flex;gap:6px;flex-wrap:wrap}
+.topo-quiet{font:500 11px/1.4 var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--dim);margin:0}
+.topo-stage{border:1px solid var(--line);border-radius:18px;overflow:hidden;background:#0d1924}
+#topoCanvas{width:100%;height:clamp(300px,52vh,540px);display:block;touch-action:pan-y;border-radius:inherit}
+.topo-foot{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-top:14px}
+.topo-status{font-size:13.5px;color:var(--muted);margin:0}
+.year-btn{font-variant-numeric:tabular-nums}
+
+/* ============================================================
+   04 · 渐变边框手电
+   ============================================================ */
+.note-grid{display:grid;grid-template-columns:1.12fr 1fr 1fr;gap:14px}
+@media(max-width:840px){.note-grid{grid-template-columns:1fr}}
+.note{
+  position:relative;isolation:isolate;overflow:hidden;
+  border-radius:18px;padding:clamp(18px,2.4vw,34px);
+  min-height:clamp(200px,32vh,280px);
+  background:linear-gradient(135deg,#1c2837,#111b26 73%);
+  display:flex;flex-direction:column;
+}
+.note::before,.lamp::after{
+  content:'';position:absolute;inset:0;pointer-events:none;border-radius:inherit;padding:1px;
+  -webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);
+  mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);
+  -webkit-mask-composite:xor;mask-composite:exclude;
+}
+.note::before{background:linear-gradient(128deg,rgba(129,151,158,.62),rgba(66,83,105,.46) 22%,rgba(41,52,67,.4) 56%,rgba(145,173,166,.42))}
+.note small{margin-bottom:auto;font:500 11px/1.4 var(--mono);letter-spacing:.12em;text-transform:uppercase;color:#8eafb8}
+.note h3{font-size:clamp(25px,2.9vw,44px);margin:22px 0 8px;font-weight:700;letter-spacing:-.015em}
+.note p{font-size:15px;max-width:27ch;color:var(--muted)}
+.note details{margin-top:14px}
+.note summary{cursor:pointer;color:#b7d4d5;width:max-content}
+.note details p{margin-top:6px;font-size:13px}
+.lamp{position:absolute;inset:0;border-radius:inherit;z-index:1;pointer-events:none;opacity:0;transition:opacity .18s ease}
+@media(hover:hover) and (pointer:fine) and (forced-colors:none){
+  .note.near .lamp{opacity:1}
+  .lamp{background:radial-gradient(circle var(--radius) at var(--x) var(--y),rgba(200,230,255,.14),rgba(176,216,255,.05) 47%,transparent)}
+  .lamp::after{background:radial-gradient(circle var(--radius) at var(--x) var(--y),#dafaff,rgba(156,208,240,.62) 44%,transparent)}
+}
+@media(forced-colors:active){.note{border:1px solid CanvasText}.note::before,.lamp{display:none}}
+
+/* ============================================================
+   05 · video-to-superprompt
+   ============================================================ */
+.prompt-grid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,.75fr);gap:clamp(18px,2.6vw,36px);align-items:start}
+@media(max-width:920px){.prompt-grid{grid-template-columns:1fr}}
+.steps{list-style:none;counter-reset:s;padding:0;margin:0;display:grid;gap:14px}
+.steps li{counter-increment:s;position:relative;padding-left:46px;color:var(--muted);font-size:14.5px}
+.steps li::before{
+  content:counter(s);position:absolute;left:0;top:2px;width:28px;height:28px;border-radius:9px;
+  display:grid;place-items:center;font:600 13px/1 var(--mono);color:var(--teal);
+  border:1px solid rgba(125,224,207,.35);background:rgba(125,224,207,.07);
+}
+.steps strong{color:var(--ink);font-weight:600}
+.branch{
+  border:1px solid rgba(255,181,107,.3);border-radius:16px;padding:20px 22px;
+  background:linear-gradient(160deg,rgba(255,181,107,.09),rgba(255,181,107,.02) 60%);
+  display:grid;gap:12px;
+}
+.branch h3{font-size:18px;font-weight:700;margin:0;color:#ffd3a1}
+.branch ul{margin:0;padding:0;list-style:none;display:grid;gap:10px;font-size:13.5px;color:var(--muted)}
+.branch li{padding-left:18px;position:relative}
+.branch li::before{content:"↳";position:absolute;left:0;color:var(--amber)}
+.branch b{color:var(--ink);font-weight:600}
+.skeleton{margin-top:18px;border:1px solid var(--line);border-radius:14px;background:rgba(13,26,38,.6)}
+.skeleton summary{cursor:pointer;padding:13px 17px;font-size:13.5px;color:#bfe3e1;list-style:none;display:flex;justify-content:space-between;gap:12px;align-items:center}
+.skeleton summary::-webkit-details-marker{display:none}
+.skeleton summary::after{content:"展开";font:500 11px/1 var(--mono);color:var(--dim)}
+.skeleton[open] summary::after{content:"收起"}
+.skeleton pre{margin:0;padding:4px 17px 18px;font:500 12.5px/1.75 var(--mono);color:#a9c3d4;white-space:pre-wrap;word-break:break-word}
+
+/* ============================================================
+   06 · 跨 Skill 工作流 + 性能 / 降级表
+   ============================================================ */
+.flow{list-style:none;margin:0 0 clamp(28px,5vh,46px);padding:0;display:flex;flex-wrap:wrap;gap:10px;align-items:stretch}
+.node{
+  flex:1 1 150px;min-width:140px;position:relative;border:1px solid var(--line);border-radius:14px;
+  padding:14px 15px;background:rgba(14,27,39,.72);display:grid;gap:4px;align-content:start;
+}
+.node small{font:500 10.5px/1 var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--teal)}
+.node b{font-size:14px;font-weight:600}
+.node span{font-size:12px;color:var(--dim);line-height:1.5}
+.node:not(:last-child)::after{content:"→";position:absolute;right:-13px;top:50%;transform:translateY(-50%);color:var(--dim);font-size:13px}
+@media(max-width:900px){.node:not(:last-child)::after{display:none}}
+.node.accent{border-color:rgba(255,181,107,.42);background:linear-gradient(160deg,rgba(255,181,107,.1),rgba(14,27,39,.7))}
+.node.accent small{color:var(--amber)}
+
+.matrix{display:grid;grid-template-columns:minmax(0,1fr);gap:26px}
+.matrix>div{min-width:0}
+.matrix h3{font-size:clamp(18px,2vw,24px);font-weight:700;margin:0 0 10px;letter-spacing:-.01em}
+.table-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:14px;background:rgba(11,22,32,.55)}
+table{width:100%;border-collapse:collapse;font-size:13.5px;min-width:680px}
+th{text-align:left;font:600 11px/1.4 var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--teal);padding:12px 14px;border-bottom:1px solid var(--line-strong);white-space:nowrap}
+td{padding:11px 14px;border-bottom:1px solid var(--line);color:var(--muted);vertical-align:top}
+tr:last-child td{border-bottom:0}
+td:first-child{color:var(--ink);white-space:nowrap}
+td code{font:500 12px/1.4 var(--mono);color:#bfe3e1}
+
+/* ============================================================
+   07 · Skill 速览
+   ============================================================ */
+.skills{display:grid;gap:10px}
+.skill{border:1px solid var(--line);border-radius:14px;background:rgba(13,26,38,.55)}
+.skill summary{
+  cursor:pointer;padding:15px 18px;display:flex;gap:14px;align-items:baseline;flex-wrap:wrap;list-style:none;
+}
+.skill summary::-webkit-details-marker{display:none}
+.skill-n{font:600 12px/1 var(--mono);color:var(--teal)}
+.skill summary b{font-size:15.5px;font-weight:600}
+.skill-one{color:var(--dim);font-size:13.5px}
+.skill-body{padding:2px 18px 18px 46px;display:grid;gap:8px;font-size:13.5px;color:var(--muted)}
+.skill-body dt{font:600 11px/1.4 var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--dim)}
+.skill-body dd{margin:0 0 6px}
+
+/* ============================================================
+   页脚 / Toast
+   ============================================================ */
+footer{border-top:1px solid var(--line);padding:34px clamp(18px,4vw,64px) 60px;color:var(--dim);font-size:12.5px;max-width:1460px;margin:0 auto}
+footer p{margin:0}
+#toast{
+  position:fixed;left:50%;bottom:26px;transform:translate(-50%,14px);z-index:80;
+  background:#122a38;color:#d9f4ee;border:1px solid rgba(125,224,207,.4);
+  padding:10px 18px;border-radius:999px;font-size:13.5px;opacity:0;pointer-events:none;
+  transition:opacity .22s,transform .22s;max-width:calc(100vw - 36px);text-align:center;
+}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">跳到主要内容</a>
+
+<!-- ============================================================
+     HUD 顶栏：状态与静态降级开关
+     ============================================================ -->
+<header class="topbar" aria-label="运行状态">
+  <span class="brand"><i></i>SKILL LAB · MENGTO / SKILLS</span>
+  <div class="hud" id="hud" aria-live="off">
+    <span class="chip" id="hudGl">WebGL</span>
+    <span class="chip" id="hudMotion">动效</span>
+    <span class="chip" id="hudDpr">DPR</span>
+    <span class="chip" id="hudFps">FPS —</span>
+    <span class="chip" id="hudDensity">粒子 16,000</span>
+  </div>
+  <button class="btn small" id="degradeToggle" type="button" aria-pressed="false">静态降级演示</button>
+</header>
+
+<main id="main">
+
+  <!-- ============================================================
+       Hero
+       ============================================================ -->
+  <section class="hero" aria-label="导语">
+    <p class="eyebrow">5 份 SKILL.md · 4 个视觉交互 · 1 条方法线</p>
+    <h1>五个 Skill，<br><em>一页</em>跑通。</h1>
+    <p class="lede">从 GitHub 取回 <strong>MengTo/Skills</strong>，读它的规约而不是只装包：前四个 Skill 各做成一个可运行的交互，第五个 <code class="inline-code">video-to-superprompt</code> 写成可执行的方法与分支，再补上失败降级、性能硬上限、触屏回退和跨 Skill 工作流。</p>
+    <nav class="nav" aria-label="页面目录">
+      <a href="#dissolve">01 粒子消散</a>
+      <a href="#objects">02 3D 物件</a>
+      <a href="#topography">03 交互地形</a>
+      <a href="#flashlight">04 渐变光</a>
+      <a href="#superprompt">05 超提示词方法</a>
+      <a href="#workflow">06 工作流 · 降级 · 上限</a>
+      <a href="#skills">07 Skill 速览</a>
+    </nav>
+  </section>
+
+  <!-- ============================================================
+       01 · hover-particle-dissolve
+       ============================================================ -->
+  <section class="section" id="dissolve" aria-labelledby="h-dissolve">
+    <div class="section-head">
+      <p class="eyebrow">01 — hover-particle-dissolve</p>
+      <h2 id="h-dissolve">粒子消散</h2>
+      <p>鼠标划过 3D 表面：命中的那块沿刷点碎成颗粒；移开，颗粒沿原路聚回原位。</p>
+    </div>
+    <div class="split">
+      <div class="stack">
+        <ul class="notes">
+          <li>按 <strong>三角形面积</strong>加权采样 16,000 个点，存下位置、法线和稳定种子。</li>
+          <li>实心与点云共用<strong>同一个侵蚀函数</strong>，在静止位置求值；曝光阈值处实体裁切、颗粒淡入。</li>
+          <li>刷点 16/s 追随、曝光 8/s 上升、3.5/s 回落，全部用 <code>1 − exp(−rate·dt)</code>。</li>
+          <li>拾取<strong>永远针对完整网格</strong>，即使那一块已经消失。</li>
+        </ul>
+        <p class="hint">试：扫过边缘 → 穿过孔洞 → 停留 → 快速移出 → 反向再进。触屏按住拖动也能刷；键盘用下面的按钮预览。</p>
+        <div>
+          <button class="btn" id="dissolvePreview" type="button" aria-pressed="false">预览消散</button>
+        </div>
+      </div>
+      <figure class="stage" id="dissolveFig">
+        <canvas id="dissolveCanvas" class="gl-only" role="img" aria-label="一个合金环结，指针划过处会碎成颗粒，移开后重新聚拢"></canvas>
+        <div class="gl-fallback" role="img" aria-label="静态降级图：环结剪影">
+          <svg viewBox="0 0 240 160" fill="none" stroke="#5f96a3" stroke-width="1.4" aria-hidden="true">
+            <ellipse cx="120" cy="80" rx="86" ry="50"/>
+            <ellipse cx="120" cy="80" rx="52" ry="26" transform="rotate(-24 120 80)"/>
+            <ellipse cx="120" cy="80" rx="52" ry="26" transform="rotate(36 120 80)"/>
+            <circle cx="62" cy="58" r="1.3" fill="#7de0cf" stroke="none"/>
+            <circle cx="86" cy="96" r="1.1" fill="#7de0cf" stroke="none"/>
+            <circle cx="168" cy="104" r="1.2" fill="#ffb56b" stroke="none"/>
+            <circle cx="150" cy="52" r="1" fill="#7de0cf" stroke="none"/>
+            <circle cx="118" cy="34" r="1.1" fill="#7de0cf" stroke="none"/>
+          </svg>
+          <span>静态降级：当前环境不渲染 WebGL，这里只保留造型剪影。</span>
+        </div>
+        <figcaption class="figcap">合金环结 · 16,000 采样点</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <!-- ============================================================
+       02 · 3d-feature-objects
+       ============================================================ -->
+  <section class="section" id="objects" aria-labelledby="h-objects">
+    <div class="section-head">
+      <p class="eyebrow">02 — 3d-feature-objects</p>
+      <h2 id="h-objects">3D 交互物件</h2>
+      <p>三张卡片，各有一个独立受光的 3D 物件：悬停跟着指针转，离开沿最短角路径回位。</p>
+    </div>
+    <ul class="notes" style="margin-bottom:20px">
+      <li><strong>一个共享 WebGLRenderer</strong>：先画到透明离屏画布，再拷贝进每张卡自己的 2D canvas。</li>
+      <li>横向移动映射约 ±0.7 rad 偏航，悬停时再叠 0.58 rad/s 慢转；<code>1 − exp(−10·dt)</code> 平滑。</li>
+      <li>离屏卡片不渲染；角度收敛就停帧；键盘 / 触屏用「转一下」按钮步进。</li>
+    </ul>
+    <div class="obj-grid">
+      <article class="obj-card">
+        <h3>气压表</h3>
+        <p>取样点的即时气压。</p>
+        <canvas class="obj-canvas gl-only" role="img" aria-label="一块带刻度的圆形气压表"></canvas>
+        <div class="gl-fallback" role="img" aria-label="静态降级图：气压表剪影">
+          <svg viewBox="0 0 160 120" fill="none" stroke="#5f96a3" stroke-width="1.4" aria-hidden="true">
+            <circle cx="80" cy="58" r="34"/><circle cx="80" cy="58" r="26" stroke-dasharray="2 5"/>
+            <path d="M80 58 L96 36"/><circle cx="80" cy="58" r="2.4" fill="#ffb56b" stroke="none"/>
+            <path d="M74 92 h12 v12 h-12 z"/>
+          </svg>
+          <span>静态降级</span>
+        </div>
+        <span class="obj-unit">Pressure · kPa</span>
+        <button class="btn turn-btn" type="button">转一下</button>
+      </article>
+      <article class="obj-card">
+        <h3>叶轮流速计</h3>
+        <p>水流方向与速度。</p>
+        <canvas class="obj-canvas gl-only" role="img" aria-label="一个三叶铜质叶轮，外面套着保护环"></canvas>
+        <div class="gl-fallback" role="img" aria-label="静态降级图：叶轮剪影">
+          <svg viewBox="0 0 160 120" fill="none" stroke="#5f96a3" stroke-width="1.4" aria-hidden="true">
+            <circle cx="80" cy="58" r="34"/><circle cx="80" cy="58" r="4"/>
+            <path d="M80 54 C70 36 84 32 88 46 M84 61 C102 68 98 82 84 74 M74 61 C58 72 50 58 64 52" />
+          </svg>
+          <span>静态降级</span>
+        </div>
+        <span class="obj-unit">Velocity · m/s</span>
+        <button class="btn turn-btn" type="button">转一下</button>
+      </article>
+      <article class="obj-card">
+        <h3>水温探针</h3>
+        <p>水面以下的温度。</p>
+        <canvas class="obj-canvas gl-only" role="img" aria-label="一根带开槽取样笼的金属探针"></canvas>
+        <div class="gl-fallback" role="img" aria-label="静态降级图：探针剪影">
+          <svg viewBox="0 0 160 120" fill="none" stroke="#5f96a3" stroke-width="1.4" aria-hidden="true">
+            <rect x="72" y="18" width="16" height="56" rx="6"/><path d="M74 34 h12 M74 44 h12 M74 54 h12"/>
+            <path d="M80 74 v22"/><path d="M74 96 h12 v8 h-12 z"/>
+          </svg>
+          <span>静态降级</span>
+        </div>
+        <span class="obj-unit">Temperature · °C</span>
+        <button class="btn turn-btn" type="button">转一下</button>
+      </article>
+    </div>
+  </section>
+
+  <!-- ============================================================
+       03 · interactive-topography
+       ============================================================ -->
+  <section class="section" id="topography" aria-labelledby="h-topography">
+    <div class="section-head">
+      <p class="eyebrow">03 — interactive-topography</p>
+      <h2 id="h-topography">交互式地形</h2>
+      <p>同一份高度场两种读法：平面等高线看年代和路线，浮雕看地貌；在浮雕上按一下，地震波从落点传开。</p>
+    </div>
+    <div class="topo-bar">
+      <div class="tabs" role="group" aria-label="地形视图">
+        <button class="btn small view-tab" type="button" data-view="0" aria-pressed="true">平面图</button>
+        <button class="btn small view-tab" type="button" data-view="1" aria-pressed="false">浮雕</button>
+      </div>
+      <p class="topo-quiet">示意地形 · 等高距 0.045</p>
+    </div>
+    <div class="topo-stage">
+      <canvas id="topoCanvas" role="img" aria-label="带虚线考察路线和三个年份站点的等高线地图"></canvas>
+    </div>
+    <div class="topo-foot">
+      <div class="years" role="group" aria-label="观测年份">
+        <button class="btn small year-btn" type="button" aria-pressed="true">1996</button>
+        <button class="btn small year-btn" type="button" aria-pressed="false">2011</button>
+        <button class="btn small year-btn" type="button" aria-pressed="false">2026</button>
+      </div>
+      <button class="btn small" id="topoPulse" type="button" hidden>发送地震波</button>
+      <p class="topo-status" id="topoStatus" aria-live="polite">指向等高线，或选择年份。</p>
+    </div>
+  </section>
+
+  <!-- ============================================================
+       04 · gradient-border-flashlight
+       ============================================================ -->
+  <section class="section" id="flashlight" aria-labelledby="h-flashlight">
+    <div class="section-head">
+      <p class="eyebrow">04 — gradient-border-flashlight</p>
+      <h2 id="h-flashlight">渐变边框手电</h2>
+      <p>整页只有一个指针光源：它照亮卡片表面，也点亮离它最近的那段渐变边框——隔着缝隙的两张卡，会被同一束光同时照到。</p>
+    </div>
+    <div class="note-grid" aria-label="观测笔记卡片组">
+      <article class="note">
+        <span class="lamp" aria-hidden="true"></span>
+        <small>北湾 · 拂晓</small>
+        <h3>初光</h3>
+        <p>潮水刚转向，雾就从水面抬了起来。</p>
+        <details><summary>读数</summary><p>能见度 400 m</p></details>
+      </article>
+      <article class="note">
+        <span class="lamp" aria-hidden="true"></span>
+        <small>玻璃岬 · 正午</small>
+        <h3>高水位</h3>
+        <p>新的刻度线，已经高过去年春天的最高值。</p>
+        <details><summary>读数</summary><p>潮差 1.86 m</p></details>
+      </article>
+      <article class="note">
+        <span class="lamp" aria-hidden="true"></span>
+        <small>低音湾 · 黄昏</small>
+        <h3>静风</h3>
+        <p>风停了，水面端着一整块不晃的倒影。</p>
+        <details><summary>读数</summary><p>风速 2 节</p></details>
+      </article>
+    </div>
+    <ul class="notes" style="margin-top:16px">
+      <li>一张 <code>radial-gradient</code> 照表面，第二张用 1px <code>mask-composite: exclude</code> 只留边框环。</li>
+      <li>坐标写<strong>未裁剪</strong>的指针位置——负值让邻卡的边框刚好接住同一束光。</li>
+      <li>触屏、强制颜色模式直接跳过装饰光层；键盘焦点框照常可见。</li>
+    </ul>
+  </section>
+
+  <!-- ============================================================
+       05 · video-to-superprompt 方法说明
+       ============================================================ -->
+  <section class="section" id="superprompt" aria-labelledby="h-superprompt">
+    <div class="section-head">
+      <p class="eyebrow">05 — video-to-superprompt · 方法说明</p>
+      <h2 id="h-superprompt">参考视频 → 重建提示词</h2>
+      <p>把一段参考视频变成一段「粘贴即用」的超详细重建提示词：它拍了什么、怎么动、怎么重建、还缺哪些素材。默认输出一段 <code class="inline-code">text</code> 提示词，除非用户要文章、资产包或直接实现。</p>
+    </div>
+    <div class="prompt-grid">
+      <ol class="steps">
+        <li><strong>定位视频。</strong>本地路径、上传文件、URL、文章素材、仓库媒体都行；只「提到」但拿不到，就先要确切文件或链接，<strong>不凭空编细节</strong>。真要逐像素复刻，先读它背后的 HTML/CSS/JS。</li>
+        <li><strong>技术探测。</strong>本地文件先 <code>ffprobe</code> 看时长、尺寸、帧率、编码；再用 <code>ffmpeg</code> 抽帧——优先按时间轴节拍抽，而不是均匀缩略图；长视频或滚动类再补开头 / 中段 / 结尾与转场瞬间。</li>
+        <li><strong>分层拆解。</strong>故事 → 屏幕与版式 → 动效（揭示节奏、缓动、视差、遮罩、滚动 scrub、悬停/点按、循环氛围、镜头运动）→ 视觉（字体、配色、表面、边框、阴影、质感）→ 技术重建选型 → 可访问性与性能。</li>
+        <li><strong>资产规划。</strong>输出 asset map：给定 URL、本地文件名或占位名；要 AI 生成就分别写图片板、视频片段、WebGL/canvas、海报、雪碧图、遮罩、纹理的 prompt；用户点名模型就原样保留。</li>
+        <li><strong>写 superprompt。</strong>单块 <code>text</code>：先写「最终要建什么」和「复刻还是借鉴」的边界；再写资产表、品牌内容、全局设计语言、逐 section 解剖、动效系统、滚动系统、WebGL 行为、响应式、可访问性/性能、反模式。每个 section 写清目的、布局、视觉、动画、交互、滚动、实现和 reduced-motion 回退。</li>
+        <li><strong>定稿校验。</strong>路径 / URL 都存在或明确标占位符；抽出的帧非空且具代表性；拒绝「做得好看点」「动画类似」这类模糊词，把品味翻译成可施工的指令。</li>
+      </ol>
+      <aside class="branch" aria-label="视频不可解析分支">
+        <h3>视频不可解析分支</h3>
+        <ul>
+          <li><b>根本没给视频</b> → 先索要本地文件路径或可访问链接，不猜内容。</li>
+          <li><b>ffprobe / ffmpeg 失败</b>（编码不支持、文件损坏、链接打不开）→ 停止解析，直说失败原因；请用户改给截图、录屏或时间轴描述。</li>
+          <li><b>只解析出一部分</b>（片段残缺 / 抽帧为空）→ 在提示词顶部标注「仅覆盖 0:00–0:05，其余待补」，只描述已确认的帧。</li>
+          <li><b>仍要交付</b> → 输出版本：基于可见信息的精简 prompt + 缺口清单，明确说哪些结论还没证据。</li>
+        </ul>
+      </aside>
+    </div>
+    <details class="skeleton">
+      <summary>超提示词骨架（12 段，可直接套用）</summary>
+      <pre>Build [exact thing] based on the supplied reference video. Treat the video as [exact recreation / visual + motion inspiration].
+ASSET MAP        - 参考视频 / 背景图 / 滚动 scrub 视频 / 海报·雪碧图·纹理（URL 或占位符）
+BRAND & CONTENT  - 品牌名 / 主标题 / 副文案 / 导航 / CTA / 页脚
+GLOBAL DESIGN    - 视觉风格 / 字体 / 配色 / 栅格与间距 / 影像处理 / 质地规则 / 反模式
+MOTION SYSTEM    - 整体动感 / 缓动与时长 / 揭示规则 / 滚动规则 / hover·tap·focus / 氛围循环 / reduced-motion
+SECTION 1..N     - 目的 / 布局 / 视觉细节 / 动画 / 交互 / 滚动行为 / 实现备注（按视频顺序逐段写）
+VIDEO & SCROLL   - 吸顶 + scroll→video.currentTime；muted、playsInline、preload；GSAP ScrollTrigger 或 rAF
+WEBGL / THREE    - 只给真粒子、真 3D、真 shader；像素比封顶、移动端降密度、隐藏即暂停、静态降级
+RESPONSIVE       - Desktop / Tablet / Mobile / 安全区与文字重叠约束
+A11Y & PERF      - prefers-reduced-motion / 键盘焦点 / 懒加载 / 海报回退 / 性能硬上限
+SUCCESS CHECK    - 首屏必须出现什么 / 滚动中 / 结尾 / 什么情况算失败</pre>
+    </details>
+  </section>
+
+  <!-- ============================================================
+       06 · 跨 Skill 工作流 / 性能硬上限 / 失败降级表
+       ============================================================ -->
+  <section class="section" id="workflow" aria-labelledby="h-workflow">
+    <div class="section-head">
+      <p class="eyebrow">06 — 跨 Skill 工作流 · 性能硬上限 · 失败降级路径</p>
+      <h2 id="h-workflow">拼起来用，才叫装上了</h2>
+      <p>五个 Skill 不是五段互不相干的代码：一条视频提示词可以拆成四个视觉层的施工单，再统一收口到同一套性能治理与验收里。</p>
+    </div>
+
+    <ol class="flow" aria-label="跨 Skill 工作流">
+      <li class="node"><small>输入</small><b>参考视频</b><span>本地文件 / URL / 截图</span></li>
+      <li class="node accent"><small>05 · 方法</small><b>video-to-superprompt</b><span>拆层 → 资产表 → 超提示词</span></li>
+      <li class="node"><small>01 · 主视觉</small><b>hover-particle-dissolve</b><span>英雄模型可交互消散</span></li>
+      <li class="node"><small>02 · 特性区</small><b>3d-feature-objects</b><span>每卡一个 3D 小物件</span></li>
+      <li class="node"><small>03 · 背景</small><b>interactive-topography</b><span>年代 / 地貌双层叙事</span></li>
+      <li class="node"><small>04 · 光感</small><b>gradient-border-flashlight</b><span>全页指针光源层</span></li>
+      <li class="node accent"><small>收口</small><b>性能治理 + 验收</b><span>共享渲染器 · 单 rAF · 降级</span></li>
+    </ol>
+
+    <div class="matrix">
+      <div>
+        <h3>性能硬上限（本页实测的设置）</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>项目</th><th>硬上限</th><th>触发后</th></tr></thead>
+            <tbody>
+              <tr><td>WebGL 上下文</td><td>全页 1 个共享 <code>WebGLRenderer</code></td><td>两个 WebGL 模块依次复用它，用完即拷贝</td></tr>
+              <tr><td>rAF 调度</td><td>全页 1 条主循环（Hub）</td><td>模块只在「忙」时登记，空闲自动摘除</td></tr>
+              <tr><td>像素比 DPR</td><td>≤ 2</td><td>连掉 2 秒 &lt; 40 fps → 自动降到 1，并提示</td></tr>
+              <tr><td>单画布像素预算</td><td>≈ 2.2 MP</td><td>按面积反推局部 DPR（下限 0.75）</td></tr>
+              <tr><td>粒子数</td><td>16,000（窄屏 9,000）</td><td>降载后着色器按种子裁到 50%</td></tr>
+              <tr><td>地形网格</td><td>96 × 60，等高线层只算一次</td><td>底图缓存到离屏 canvas，按下只重画动层</td></tr>
+              <tr><td>地震波粒子</td><td>1,200</td><td>1.5 秒波前走完即清场</td></tr>
+              <tr><td>帧步长</td><td>钳制 <code>dt ≤ 0.05 s</code></td><td>切标签页回来不会瞬移</td></tr>
+              <tr><td>3D 卡片</td><td>只画在视口里的、dirty 的卡</td><td>角度收敛即停帧</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div>
+        <h3>失败降级路径</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>场景</th><th>检测</th><th>降级后用户看到</th></tr></thead>
+            <tbody>
+              <tr><td>无 WebGL / 创建失败</td><td>启动探测 + try/catch</td><td>隐藏 canvas，显示静态 SVG 造型 + 说明，内容仍可读</td></tr>
+              <tr><td>WebGL 上下文丢失</td><td><code>webglcontextlost</code></td><td>停调度，切到同一套静态降级视图，并提示</td></tr>
+              <tr><td>Three.js 加载失败</td><td><code>window.THREE</code> 缺失</td><td>与无 WebGL 同一路径（可点顶栏「静态降级演示」复现）</td></tr>
+              <tr><td>减少动效</td><td><code>prefers-reduced-motion</code></td><td>关消散 / 自转 / 地震波；保留年份选择和「转一下」步进</td></tr>
+              <tr><td>触屏</td><td><code>pointer: coarse</code> / <code>pointerType</code></td><td>按住拖动刷粒子 · 显式转动按钮 · 点按发波 · 跳过手电光层</td></tr>
+              <tr><td>低性能</td><td>连续 2 秒 FPS &lt; 40</td><td>DPR → 1、粒子密度 → 50%，并弹出提示</td></tr>
+              <tr><td>字体加载失败</td><td>网络 / 加载失败</td><td>系统字体栈兜底（PingFang / 微软雅黑 / sans-serif）</td></tr>
+              <tr><td>视频无法解析</td><td>ffprobe 失败 / 无文件</td><td>索要文件或截图，标注覆盖范围，不编造未看到的段落</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================================================
+       07 · 五个 Skill 速览
+       ============================================================ -->
+  <section class="section" id="skills" aria-labelledby="h-skills">
+    <div class="section-head">
+      <p class="eyebrow">07 — 速览</p>
+      <h2 id="h-skills">五个 Skill：作用 · 触发 · 约束 · 场景</h2>
+    </div>
+    <div class="skills">
+      <details class="skill">
+        <summary><span class="skill-n">01</span><b>hover-particle-dissolve</b><span class="skill-one">悬停 3D 表面，命中点粒子消散，移开重组。</span></summary>
+        <div class="skill-body">
+          <dt>触发</dt><dd>要「可交互的产品模型 / 主角雕塑 / 标本查看器」，悬停能剥落颗粒的 3D 表面。</dd>
+          <dt>关键约束</dt><dd>按三角形面积采样并保存法线 + 种子；实体和点云共用同一侵蚀函数（在静止位置求值）；阈值交界用窄带交叉淡入；刷点 16/s、曝光 8/s 起 3.5/s 落；65% / 26% / 9% 三档扩散；拾取始终用完整网格；reduced-motion 直接显示全实心。</dd>
+          <dt>适用场景</dt><dd>产品主视觉、标本 / 展品查看器、英雄雕塑、卡片内小 3D 示意（采样数降到几千）。</dd>
+        </div>
+      </details>
+      <details class="skill">
+        <summary><span class="skill-n">02</span><b>3d-feature-objects</b><span class="skill-one">特性卡片网格，每卡一个独立 3D 物件，悬停旋转、离开回位。</span></summary>
+        <div class="skill-body">
+          <dt>触发</dt><dd>要做「带 3D 小物件的功能 / 参数 / 产品特性卡片网格」。</dd>
+          <dt>关键约束</dt><dd>先立轮廓再补刻度和指针；起始四分之三侧身放在内组、外面套中性转盘；全组同一套打光；水平映射 ±0.7 rad + 悬停 0.58 rad/s 慢转，<code>1 − exp(−10·dt)</code> 收敛，回家走 <code>atan2(sin, cos)</code> 最短路径；共享一个渲染器；键盘 / 触屏要有显式转动控件；reduced-motion 只显示定格 + 步进。</dd>
+          <dt>适用场景</dt><dd>产品仪器、工具介绍、SaaS 功能卡、任何普通 HTML 卡片里嵌一个小 3D。</dd>
+        </div>
+      </details>
+      <details class="skill">
+        <summary><span class="skill-n">03</span><b>interactive-topography</b><span class="skill-one">等高线 / 浮雕地形，年份切换、悬停高亮、按压粒子波。</span></summary>
+        <div class="skill-body">
+          <dt>触发</dt><dd>要「历史时间轴地图 / 等高线背景 / 浮雕地形 + 按压扰动」。</dd>
+          <dt>关键约束</dt><dd>同一高度场出两种视图；等高线按等值面切三角网格、按层级批处理；主等高线（每 5 条）加粗；年份按钮可键盘操作；浮雕按压从落点起波，半径覆盖到最远角，约 1.5 秒走完，粒子先外冲再回弹；底图缓存只重画动态层；reduced-motion 保留地图与年份、禁用脉冲。</dd>
+          <dt>适用场景</dt><dd>时间轴图集、地形 / 测绘类 section 背景、数据故事、带年代切换的叙事页。</dd>
+        </div>
+      </details>
+      <details class="skill">
+        <summary><span class="skill-n">04</span><b>gradient-border-flashlight</b><span class="skill-one">页面级指针光源，同时照亮卡片表面和渐变边框。</span></summary>
+        <div class="skill-body">
+          <dt>触发</dt><dd>要「整组卡片 / 整页跟着鼠标微微发光的 hover 交互」。</dd>
+          <dt>关键约束</dt><dd>先留原始圆角、焦点框和静息边框；线性渐变 + 1px inset mask 做静息边；覆盖层用两个局部 CSS 变量定位径向渐变（255px 半径起调）；边框环用两层实色 mask + <code>mask-composite: exclude</code>；document 级 pointermove，只排一帧、先读后写；坐标<strong>不要 clamp</strong>；用未裁剪坐标让邻卡接住光；IntersectionObserver 跟踪可见卡；滚动 / 缩放后重算；blur / pointercancel 清空；触屏与 forced-colors 跳过。</dd>
+          <dt>适用场景</dt><dd>卡片组、定价表、导航 / 表单分区的全页 hover 光感。</dd>
+        </div>
+      </details>
+      <details class="skill">
+        <summary><span class="skill-n">05</span><b>video-to-superprompt</b><span class="skill-one">把参考视频转成可直接粘贴给 AI 代理的重建提示词。</span></summary>
+        <div class="skill-body">
+          <dt>触发</dt><dd>用户给出、提到、上传或指向一段视频，要求分析设计 / UI / 动画 / 转场 / 滚动交互 / 字体 / 配色 / WebGL / 分镜，或要一份「重建这个页面 / 动效系统」的提示词。</dd>
+          <dt>关键约束</dt><dd>先定位视频，拿不到就要文件或链接；ffprobe + ffmpeg 按时间轴抽帧；六层拆解；产出 asset map（需要 AI 生成的素材分开写 prompt）；最终 prompt 用单块 <code>text</code>，每段写清目的、布局、视觉、动画、交互、滚动、实现与 reduced-motion；必带「反模式」；不可解析时明确报原因，不编造。</dd>
+          <dt>适用场景</dt><dd>看到竞品 / 参考站想复刻或借鉴；把录屏变成施工单；做页面 / 动效系统的验收清单。</dd>
+        </div>
+      </details>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <p>规约来源：github.com/MengTo/Skills（MIT）· 本页为按 SKILL.md 规约重新实现的教学 Demo，非原站复刻。</p>
+</footer>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+/* three.js 加载：主 CDN 超时 / 失败就换下一个，全部失败才进入静态降级 */
+window.__startLab = null;
+(function(){
+  var urls = [
+    'https://fastly.jsdelivr.net/npm/three@0.144.0/build/three.min.js',
+    'https://cdn.jsdelivr.net/npm/three@0.144.0/build/three.min.js',
+    'https://cdnjs.cloudflare.com/ajax/libs/three.js/0.144.0/three.min.js'
+  ];
+  var i = 0, started = false;
+  function start(){
+    if (started) return;
+    started = true;
+    if (typeof window.__startLab === 'function') window.__startLab();
+  }
+  function next(){
+    if (started) return;
+    if (i >= urls.length){ start(); return; }
+    var s = document.createElement('script');
+    var settled = false;
+    s.async = true;
+    s.src = urls[i++];
+    s.onload = function(){ if (settled) return; settled = true; clearTimeout(timer); start(); };
+    s.onerror = function(){ if (settled) return; settled = true; clearTimeout(timer); s.remove(); next(); };
+    var timer = setTimeout(function(){ s.onerror(); }, 7000);
+    document.head.appendChild(s);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', next);
+  else next();
+})();
+</script>
+<script>
+window.__startLab = function(){
+'use strict';
+
+/* ============================================================
+   基础工具
+   ============================================================ */
+const doc = document.documentElement;
+const $ = (s, el) => (el || document).querySelector(s);
+const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+const reducedNow = () => reduced.matches;
+
+const State = {
+  webglSupported: false,
+  degraded: false,
+  low: false,
+  dpr: Math.min(window.devicePixelRatio || 1, 2)
+};
+const refreshers = [];
+
+/* ============================================================
+   HUD / Toast
+   ============================================================ */
+const hud = {
+  gl: $('#hudGl'), motion: $('#hudMotion'), dpr: $('#hudDpr'),
+  fps: $('#hudFps'), density: $('#hudDensity')
+};
+function updateHud(){
+  const live = State.webglSupported && !State.degraded;
+  hud.gl.textContent = live ? 'WebGL ✓' : '静态降级';
+  hud.gl.className = 'chip ' + (live ? 'ok' : 'warn');
+  hud.motion.textContent = reducedNow() ? '减少动效' : '标准动效';
+  hud.motion.className = 'chip';
+  hud.dpr.textContent = 'DPR ' + (State.degraded ? '—' : State.dpr.toFixed(1));
+  hud.dpr.className = 'chip';
+  hud.fps.textContent = State.degraded ? 'FPS —' : ('FPS ' + (Perf.fps || '—'));
+  hud.fps.className = 'chip';
+  hud.density.textContent = State.low ? '粒子 8,000' : '粒子 16,000';
+  hud.density.className = 'chip';
+}
+
+let toastTimer = 0;
+function toast(msg){
+  const t = $('#toast');
+  if (!t) return;
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 3200);
+}
+
+/* ============================================================
+   Perf：FPS 采样 + 低性能自动降载
+   ============================================================ */
+const dprListeners = [];
+const Perf = {
+  frames: 0, acc: 0, fps: 0, lowTimer: 0,
+  sample(dt){
+    this.frames++; this.acc += dt;
+    if (this.acc < 0.5) return;
+    this.fps = Math.round(this.frames / this.acc);
+    this.frames = 0; this.acc = 0;
+    if (!State.low && this.fps > 0 && this.fps < 40) this.lowTimer += 0.5;
+    else if (this.fps >= 45) this.lowTimer = 0;
+    if (!State.low && this.lowTimer >= 2) goLowPower();
+    updateHud();
+  }
+};
+function goLowPower(){
+  if (State.low) return;
+  State.low = true;
+  State.dpr = 1;
+  Perf.lowTimer = 0;
+  doc.classList.add('low-power');
+  dprListeners.forEach(fn => { try { fn(); } catch (e) { console.error(e); } });
+  toast('检测到掉帧：DPR 已降到 1，粒子密度减半');
+  updateHud();
+}
+
+/* ============================================================
+   Hub：全页唯一一条 requestAnimationFrame 主循环
+   模块在“忙”时 wake(fn)，fn(dt, now) 返回 false 表示已空闲
+   ============================================================ */
+const Hub = (() => {
+  const active = new Set();
+  let raf = 0;
+  let last = 0;
+  function loop(now){
+    raf = 0;
+    const dt = Math.min(0.05, ((now - last) / 1000) || 0.016);
+    last = now;
+    Perf.sample(dt);
+    for (const fn of Array.from(active)){
+      let keep = false;
+      try { keep = fn(dt, now); } catch (err) { console.error(err); }
+      if (!keep) active.delete(fn);
+    }
+    if (active.size && !State.degraded){
+      raf = requestAnimationFrame(loop);
+    }
+  }
+  return {
+    wake(fn){
+      if (State.degraded) return;
+      active.add(fn);
+      if (!raf && !document.hidden){
+        last = performance.now();
+        raf = requestAnimationFrame(loop);
+      }
+    },
+    clear(){ active.clear(); }
+  };
+})();
+function wakeAll(){
+  if (State.degraded) return;
+  refreshers.forEach(fn => { try { fn(); } catch (e) { console.error(e); } });
+}
+
+/* ============================================================
+   共享 WebGL 渲染器（全页唯一一个上下文）
+   ============================================================ */
+let GL = null;
+const PIXEL_BUDGET = 2200000; // 单画布像素预算
+
+function glAvailable(){
+  try {
+    const c = document.createElement('canvas');
+    return !!(window.WebGLRenderingContext && (c.getContext('webgl') || c.getContext('experimental-webgl')));
+  } catch (e) { return false; }
+}
+function bootGL(){
+  if (GL) return GL;
+  try {
+    GL = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+    GL.setClearColor(0x000000, 0);
+    GL.domElement.addEventListener('webglcontextlost', function(ev){
+      ev.preventDefault();
+      failWebGL('WebGL 上下文丢失');
+    }, false);
+    return GL;
+  } catch (e) {
+    console.error(e);
+    return null;
+  }
+}
+function ratioFor(w, h){
+  return Math.max(0.75, Math.min(State.dpr, Math.sqrt(PIXEL_BUDGET / Math.max(1, w * h))));
+}
+function failWebGL(reason){
+  if (!State.webglSupported) return;
+  State.webglSupported = false;
+  doc.classList.add('no-webgl');
+  Hub.clear();
+  updateHud();
+  toast(reason + '：已切到静态降级视图');
+}
+
+/* ============================================================
+   01 · hover-particle-dissolve
+   ============================================================ */
+function initDissolve(){
+  if (!GL) return;
+  const canvas = $('#dissolveCanvas');
+  const ctx = canvas.getContext('2d');
+  const btn = $('#dissolvePreview');
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 40);
+  const pivot = new THREE.Group();
+  pivot.rotation.set(0.30, -0.42, -0.42);
+  scene.add(pivot);
+
+  const shape = new THREE.TorusKnotGeometry(1, 0.31, 200, 24);
+  const uBrush = { value: new THREE.Vector3(99, 99, 99) };
+  const uAmount = { value: 0 };
+  const uTime = { value: 0 };
+  const uDensity = { value: 1 };
+  const uPointScale = { value: 1 };
+  const uniforms = { uBrush: uBrush, uAmount: uAmount, uTime: uTime, uDensity: uDensity, uPointScale: uPointScale };
+
+  const FIELD = [
+    'uniform vec3 uBrush; uniform float uAmount;',
+    'float erosion(vec3 p){',
+    '  float grain = .036 * sin(dot(p, vec3(21., 13., 7.))) + .022 * cos(dot(p, vec3(-11., 27., 19.)));',
+    '  return clamp(.07 + distance(p, uBrush) * .68 + grain, .04, 1.5);',
+    '}'
+  ].join('\n');
+
+  const solid = new THREE.ShaderMaterial({
+    uniforms: uniforms,
+    vertexShader: [
+      'varying vec3 vHome; varying vec3 vNormal; varying vec3 vView;',
+      'void main(){',
+      '  vHome = position;',
+      '  vec4 mv = modelViewMatrix * vec4(position, 1.);',
+      '  vNormal = normalMatrix * normal;',
+      '  vView = -mv.xyz;',
+      '  gl_Position = projectionMatrix * mv;',
+      '}'
+    ].join('\n'),
+    fragmentShader: FIELD + [
+      '\nvarying vec3 vHome; varying vec3 vNormal; varying vec3 vView;',
+      'void main(){',
+      '  if (erosion(vHome) < uAmount) discard;',
+      '  vec3 N = normalize(vNormal), V = normalize(vView);',
+      '  float l = dot(N, normalize(vec3(-.5, .82, 1.)));',
+      '  float rim = pow(1. - max(0., dot(N, V)), 2.3);',
+      '  float band = dot(reflect(-V, N), normalize(vec3(-.6, .7, .3)));',
+      '  vec3 c = mix(vec3(.07, .16, .24), vec3(.46, .78, .76), smoothstep(-.5, 1., l));',
+      '  c += vec3(.50, .34, .18) * smoothstep(.72, .93, band) + vec3(.16, .27, .32) * rim;',
+      '  c *= .96 + .04 * sin(vHome.z * 165. + vHome.x * 38.);',
+      '  gl_FragColor = vec4(c, 1.);',
+      '}'
+    ].join('\n')
+  });
+
+  const mesh = new THREE.Mesh(shape, solid);
+  pivot.add(mesh);
+
+  // —— 按三角形面积加权采样（位置 / 法线 / 稳定种子）——
+  let seed = 20261231;
+  function rnd(){ seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; }
+  const index = shape.index.array;
+  const pos = shape.attributes.position;
+  const nor = shape.attributes.normal;
+  const areas = [];
+  const va = new THREE.Vector3(), vb = new THREE.Vector3(), vc = new THREE.Vector3();
+  const tri = new THREE.Triangle(va, vb, vc);
+  let total = 0;
+  for (let i = 0; i < index.length; i += 3){
+    va.fromBufferAttribute(pos, index[i]);
+    vb.fromBufferAttribute(pos, index[i + 1]);
+    vc.fromBufferAttribute(pos, index[i + 2]);
+    total += tri.getArea();
+    areas.push(total);
+  }
+  const COUNT = window.innerWidth < 700 ? 9000 : 16000;
+  const homes = new Float32Array(COUNT * 3);
+  const norms = new Float32Array(COUNT * 3);
+  const seeds = new Float32Array(COUNT);
+  for (let i = 0; i < COUNT; i++){
+    let lo = 0, hi = areas.length - 1;
+    const pick = rnd() * total;
+    while (lo < hi){ const m = (lo + hi) >>> 1; if (areas[m] < pick) lo = m + 1; else hi = m; }
+    const start = lo * 3;
+    const u = Math.sqrt(rnd()), v = rnd();
+    const wts = [1 - u, u * (1 - v), u * v];
+    for (let j = 0; j < 3; j++){
+      const n = index[start + j], w = wts[j];
+      for (let k = 0; k < 3; k++){
+        homes[i * 3 + k] += pos.array[3 * n + k] * w;
+        norms[i * 3 + k] += nor.array[3 * n + k] * w;
+      }
+    }
+    seeds[i] = rnd();
+  }
+  const cloud = new THREE.BufferGeometry();
+  cloud.setAttribute('position', new THREE.BufferAttribute(homes, 3));
+  cloud.setAttribute('normal', new THREE.BufferAttribute(norms, 3));
+  cloud.setAttribute('aSeed', new THREE.BufferAttribute(seeds, 1));
+
+  const dust = new THREE.ShaderMaterial({
+    uniforms: uniforms,
+    transparent: true,
+    depthWrite: false,
+    vertexShader: FIELD + [
+      '\nuniform float uTime; uniform float uDensity; uniform float uPointScale;',
+      'attribute float aSeed; varying float vAlpha; varying float vTone;',
+      'void main(){',
+      '  float d = erosion(position);',
+      '  float freed = smoothstep(d - .045, d + .13, uAmount);',
+      '  vAlpha = freed * smoothstep(0., .06, uAmount);',
+      '  vTone = aSeed;',
+      '  float spread = aSeed < .65 ? .06 : (aSeed < .91 ? .28 : .77);',
+      '  vec3 flow = vec3(sin(position.y * 3. + uTime * 1.3 + aSeed * 4.), cos(position.z * 4. + uTime + aSeed * 3.), sin(position.x * 3. - uTime));',
+      '  vec3 p = position + freed * spread * (normalize(normal) * .63 + flow * .5 + vec3(.46, .26, 0.));',
+      '  gl_PointSize = uPointScale * (1.2 + 1.8 * aSeed);',
+      '  gl_Position = aSeed <= uDensity ? projectionMatrix * modelViewMatrix * vec4(p, 1.) : vec4(2., 2., 2., 1.);',
+      '}'
+    ].join('\n'),
+    fragmentShader: [
+      'varying float vAlpha; varying float vTone;',
+      'void main(){',
+      '  float r = length(gl_PointCoord - .5);',
+      '  if (r > .5 || vAlpha < .01) discard;',
+      '  vec3 c = mix(vec3(.39, .63, .78), vec3(.84, .94, .96), vTone);',
+      '  if (vTone > .95) c = vec3(.99, .71, .44);',
+      '  gl_FragColor = vec4(c, vAlpha * (1. - smoothstep(.28, .5, r)));',
+      '}'
+    ].join('\n')
+  });
+  const grains = new THREE.Points(cloud, dust);
+  grains.frustumCulled = false;
+  grains.visible = false;
+  pivot.add(grains);
+
+  // —— 命中检测：始终打完整网格 ——
+  const ray = new THREE.Raycaster();
+  const ndc = new THREE.Vector2();
+  const hitLocal = new THREE.Vector3();
+  scene.updateMatrixWorld(true);
+  // 给键盘预览找一个最靠前的采样点
+  let front = 0, zBest = -Infinity;
+  const probe = new THREE.Vector3();
+  for (let i = 0; i < COUNT; i += 13){
+    probe.fromArray(homes, i * 3).applyMatrix4(pivot.matrixWorld);
+    if (probe.z > zBest){ zBest = probe.z; front = i; }
+  }
+  const example = new THREE.Vector3().fromArray(homes, front * 3);
+
+  let active = false, preview = false, pressing = false;
+  let w = 0, h = 0;
+
+  function tick(dt, now){
+    if (!State.webglSupported || State.degraded) return false;
+    if (!w || !h) return false;
+    const target = (!reducedNow() && (active || preview)) ? 1 : 0;
+    const aim = active ? hitLocal : (preview ? example : null);
+    if (aim) uBrush.value.lerp(aim, 1 - Math.exp(-16 * dt));
+    uAmount.value = reducedNow() ? 0 : THREE.MathUtils.damp(uAmount.value, target, target ? 8 : 3.5, dt);
+    if (!target && uAmount.value < 0.001) uAmount.value = 0;
+    uTime.value = now / 1000;
+    uDensity.value = State.low ? 0.5 : 1;
+
+    const ratio = ratioFor(w, h);
+    GL.setPixelRatio(ratio);
+    GL.setSize(w, h, false);
+    uPointScale.value = ratio;
+    camera.aspect = w / h;
+    camera.position.z = 6.4 / Math.min(1, camera.aspect);
+    camera.position.x = 0; camera.position.y = 0;
+    camera.updateProjectionMatrix();
+    camera.updateMatrixWorld(true);
+
+    grains.visible = uAmount.value > 0;
+    GL.render(scene, camera);
+    if (canvas.width !== GL.domElement.width || canvas.height !== GL.domElement.height){
+      canvas.width = GL.domElement.width;
+      canvas.height = GL.domElement.height;
+    }
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(GL.domElement, 0, 0);
+
+    return !!(target || uAmount.value > 0.001);
+  }
+
+  function cast(e){
+    const r = canvas.getBoundingClientRect();
+    if (!r.width || !r.height) return;
+    ndc.set((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2);
+    ray.setFromCamera(ndc, camera);
+    const hit = ray.intersectObject(mesh, false)[0];
+    if (hit){
+      mesh.worldToLocal(hitLocal.copy(hit.point));
+      if (uAmount.value < 0.001) uBrush.value.copy(hitLocal);
+      active = true;
+    } else {
+      active = false;
+    }
+    Hub.wake(tick);
+  }
+  function release(){ active = false; pressing = false; Hub.wake(tick); }
+
+  canvas.addEventListener('pointermove', function(e){
+    if (e.pointerType === 'touch' && !pressing) return;
+    cast(e);
+  });
+  canvas.addEventListener('pointerdown', function(e){ pressing = true; cast(e); });
+  window.addEventListener('pointerup', function(){ if (pressing){ pressing = false; release(); } });
+  canvas.addEventListener('pointerleave', function(){ if (!pressing) release(); });
+  canvas.addEventListener('pointercancel', release);
+  window.addEventListener('blur', release);
+
+  function syncButton(){
+    if (reducedNow()){
+      preview = false;
+      btn.disabled = true;
+      btn.setAttribute('aria-pressed', 'false');
+      btn.textContent = '预览消散（减少动效已关闭）';
+    } else {
+      btn.disabled = false;
+      if (!preview) btn.textContent = '预览消散';
+    }
+  }
+  btn.addEventListener('click', function(){
+    if (reducedNow()) return;
+    preview = !preview;
+    btn.setAttribute('aria-pressed', String(preview));
+    btn.textContent = preview ? '让表面复原' : '预览消散';
+    Hub.wake(tick);
+  });
+  reduced.addEventListener('change', function(){ syncButton(); Hub.wake(tick); });
+  syncButton();
+
+  new ResizeObserver(function(){
+    w = canvas.clientWidth; h = canvas.clientHeight;
+    if (!w || !h) return;
+    camera.aspect = w / h;
+    camera.position.z = 6.4 / Math.min(1, camera.aspect);
+    camera.updateProjectionMatrix();
+    camera.updateMatrixWorld(true);
+    Hub.wake(tick);
+  }).observe(canvas);
+
+  dprListeners.push(function(){ Hub.wake(tick); });
+  refreshers.push(function(){ Hub.wake(tick); });
+}
+
+/* ============================================================
+   02 · 3d-feature-objects
+   ============================================================ */
+function initObjects(){
+  if (!GL) return;
+  const cards = $$('.obj-card');
+
+  const metal = (color, shine) => new THREE.MeshPhongMaterial({ color: color, shininess: shine || 75, specular: 0x758692 });
+  const steel = metal(0x84a0af), brass = metal(0xc99455), graphite = metal(0x283643),
+        teal = metal(0x3f7c86), enamel = metal(0x112331);
+  const cyl = (a, b, h, n) => new THREE.CylinderGeometry(a, b, h, n || 48);
+
+  function part(group, geometry, material, x, y, z){
+    const obj = new THREE.Mesh(geometry, material);
+    obj.position.set(x || 0, y || 0, z || 0);
+    group.add(obj);
+    return obj;
+  }
+  function ring(group, r, t, z, mat){
+    return part(group, new THREE.TorusGeometry(r, t, 12, 72), mat, 0, 0, z);
+  }
+  function housing(g, r, h, z, mat){
+    const p = part(g, cyl(r, r, h, 72), mat, 0, 0, z);
+    p.rotation.x = Math.PI / 2;
+    return p;
+  }
+  function buildGauge(){
+    const g = new THREE.Group();
+    housing(g, .86, .35, 0, graphite);
+    housing(g, .78, .04, .19, enamel);
+    ring(g, .82, .055, .19, steel);
+    ring(g, .72, .012, .22, brass);
+    for (let i = 0; i <= 40; i++){
+      const angle = (i / 40 * 1.5 - .75) * Math.PI, major = i % 5 === 0;
+      const tick = part(g, new THREE.BoxGeometry(major ? .022 : .009, major ? .105 : .045, .012), major ? brass : steel,
+        .65 * Math.sin(angle), .65 * Math.cos(angle), .23);
+      tick.rotation.z = -angle;
+    }
+    const hand = part(g, new THREE.ConeGeometry(.042, .64, 3), brass, .16, .19, .25);
+    hand.rotation.z = -.7;
+    housing(g, .055, .055, .27, steel);
+    part(g, cyl(.18, .18, .24, 6), brass, 0, -.94);
+    part(g, cyl(.115, .12, .22), steel, 0, -1.12);
+    for (let j = 0; j < 4; j++){
+      const rib = part(g, new THREE.TorusGeometry(.12, .012, 6, 28), brass, 0, -1.04 - j * .042);
+      rib.rotation.x = Math.PI / 2;
+    }
+    return g;
+  }
+  function buildImpeller(){
+    const g = new THREE.Group();
+    ring(g, .82, .07, 0, steel);
+    ring(g, .82, .038, -.21, graphite);
+    for (let i = 0; i < 3; i++){
+      const carrier = new THREE.Group();
+      carrier.rotation.z = i * Math.PI * 2 / 3;
+      g.add(carrier);
+      const blade = part(carrier, new THREE.SphereGeometry(1, 30, 18), brass, .10, .35, 0);
+      blade.scale.set(.21, .4, .047);
+      blade.rotation.set(.33, .5, -.40);
+      part(carrier, new THREE.BoxGeometry(.032, .74, .04), graphite, 0, .42, -.17);
+    }
+    housing(g, .145, .24, .035, graphite);
+    housing(g, .08, .035, .175, brass);
+    part(g, cyl(.10, .14, .34), steel, 0, -.95);
+    return g;
+  }
+  function buildProbe(){
+    const g = new THREE.Group();
+    part(g, cyl(.24, .22, 1.1), teal, 0, .09);
+    part(g, cyl(.25, .24, .11), brass, 0, .575);
+    part(g, cyl(.21, .12, .25), graphite, 0, .75);
+    part(g, cyl(.09, .09, .32), graphite, 0, .99);
+    for (let i = 0; i < 6; i++) part(g, cyl(.226, .226, .018), graphite, 0, -.25 + i * .055);
+    part(g, cyl(.23, .22, .10), steel, 0, -.54);
+    part(g, cyl(.17, .105, .38), brass, 0, -.74);
+    for (let i = 0; i < 6; i++){
+      const a = i * Math.PI / 3;
+      part(g, cyl(.022, .022, .48, 10), steel, .19 * Math.cos(a), -.80, .19 * Math.sin(a));
+    }
+    part(g, cyl(.20, .15, .08), steel, 0, -1.05);
+    return g;
+  }
+  const assets = [buildGauge(), buildImpeller(), buildProbe()];
+
+  const states = cards.map(function(card, i){
+    const surface = card.querySelector('canvas');
+    const sctx = surface.getContext('2d');
+    const scene = new THREE.Scene();
+    const root = new THREE.Group();
+    const asset = assets[i];
+    asset.rotation.set(.22, -.20, i === 2 ? -.34 : -.12);
+    root.add(asset);
+    scene.add(root);
+    scene.add(new THREE.HemisphereLight(0xd5efff, 0x364453, .95));
+    [[-3, 4, 5, 1.25, 0xefefe6], [3, 1, -2, 1.25, 0xabdcff], [2, -3, 3, .85, 0xf4c6a0]].forEach(function(l){
+      const light = new THREE.DirectionalLight(l[4], l[3]);
+      light.position.set(l[0], l[1], l[2]);
+      scene.add(light);
+    });
+    const cam = new THREE.PerspectiveCamera(32, 1, .1, 30);
+    cam.position.z = 4.8;
+    return { card: card, surface: surface, ctx: sctx, scene: scene, camera: cam, root: root,
+             near: false, dirty: true, hover: false, x: 0, spin: 0, angle: 0, base: 0 };
+  });
+
+  function tick(dt){
+    if (!State.webglSupported || State.degraded) return false;
+    let busy = false;
+    for (const s of states){
+      if (!s.near) continue;
+      if (s.hover && !reducedNow()) s.spin += dt * .58;
+      const target = s.base + ((s.hover && !reducedNow()) ? s.spin + s.x * .7 : 0);
+      const delta = Math.atan2(Math.sin(target - s.angle), Math.cos(target - s.angle));
+      const moving = !reducedNow() && (s.hover || Math.abs(delta) > .001);
+      if (!s.dirty && !moving) continue;
+      s.angle += moving ? delta * (1 - Math.exp(-10 * dt)) : delta;
+      s.root.rotation.y = s.angle;
+
+      const w = s.surface.clientWidth, h = s.surface.clientHeight;
+      if (!w || !h) continue;
+      const ratio = ratioFor(w, h);
+      GL.setPixelRatio(ratio);
+      GL.setSize(w, h, false);
+      if (s.surface.width !== GL.domElement.width || s.surface.height !== GL.domElement.height){
+        s.surface.width = GL.domElement.width;
+        s.surface.height = GL.domElement.height;
+      }
+      s.camera.aspect = w / h;
+      s.camera.position.z = 4.8 / Math.min(1, w / h);
+      s.camera.updateProjectionMatrix();
+      GL.render(s.scene, s.camera);
+      s.ctx.clearRect(0, 0, s.surface.width, s.surface.height);
+      s.ctx.drawImage(GL.domElement, 0, 0);
+      s.dirty = false;
+      if (moving) busy = true;
+    }
+    return busy;
+  }
+
+  function release(s){ s.hover = false; s.spin = 0; s.dirty = true; Hub.wake(tick); }
+
+  const visible = new IntersectionObserver(function(entries){
+    for (const e of entries){
+      const s = states.find(function(x){ return x.card === e.target; });
+      if (!s) continue;
+      s.near = e.isIntersecting;
+      s.dirty = true;
+      if (!s.near) release(s);
+    }
+    Hub.wake(tick);
+  });
+
+  for (const s of states){
+    visible.observe(s.card);
+    new ResizeObserver(function(){ s.dirty = true; Hub.wake(tick); }).observe(s.surface);
+    s.card.addEventListener('pointermove', function(e){
+      if (e.pointerType === 'touch' || reducedNow()) return;
+      const r = s.surface.getBoundingClientRect();
+      if (!r.width) return;
+      s.hover = true;
+      s.x = clamp(2 * (e.clientX - r.left) / r.width - 1, -1, 1);
+      Hub.wake(tick);
+    });
+    ['pointerleave', 'pointercancel'].forEach(function(ev){
+      s.card.addEventListener(ev, function(){ release(s); });
+    });
+    s.card.querySelector('.turn-btn').addEventListener('click', function(){
+      s.base += Math.PI / 4;
+      s.dirty = true;
+      Hub.wake(tick);
+    });
+  }
+  window.addEventListener('blur', function(){ states.forEach(release); });
+  reduced.addEventListener('change', function(){ states.forEach(release); });
+
+  dprListeners.push(function(){ states.forEach(function(s){ s.dirty = true; }); Hub.wake(tick); });
+  refreshers.push(function(){ states.forEach(function(s){ s.dirty = true; }); Hub.wake(tick); });
+}
+
+/* ============================================================
+   03 · interactive-topography（Canvas 2D）
+   ============================================================ */
+function initTopography(){
+  const canvas = $('#topoCanvas');
+  const ctx = canvas.getContext('2d');
+  const tabs = $$('.view-tab');
+  const years = $$('.year-btn');
+  const pulseBtn = $('#topoPulse');
+  const statusEl = $('#topoStatus');
+  const yearsWrap = $('.years');
+
+  const STATIONS = [[.23, .69], [.52, .47], [.79, .37]];
+  const COLS = 96, ROWS = 60, STEP = .045;
+
+  function height(x, y){
+    const bump = (cx, cy, sx, sy, amp) => amp * Math.exp(-((x - cx) * (x - cx) / sx + (y - cy) * (y - cy) / sy));
+    const u = x + .045 * Math.sin(8 * y + 2 * x);
+    const v = y + .035 * Math.sin(10 * x - 3 * y);
+    return bump(.61, .38, .055, .064, .95) + bump(.31, .66, .064, .044, .70) - bump(.45, .31, .025, .035, .36)
+      + .12 * Math.sin(10 * u + 4 * v) + .06 * Math.cos(16 * v - 4 * u) + .038 * Math.sin(26 * u + 11 * v);
+  }
+  const vertices = Array.from({ length: (COLS + 1) * (ROWS + 1) }, function(_, i){
+    const x = (i % (COLS + 1)) / COLS;
+    const y = Math.floor(i / (COLS + 1)) / ROWS;
+    return [x, y, height(x, y)];
+  });
+  const levels = new Map();
+  function slice(a, b, c){
+    const t = [a, b, c];
+    const low = Math.ceil(Math.min(a[2], b[2], c[2]) / STEP);
+    const high = Math.floor(Math.max(a[2], b[2], c[2]) / STEP);
+    for (let k = low; k <= high; k++){
+      const hh = k * STEP, pts = [];
+      for (let i = 0; i < 3; i++){
+        const v = t[i], w = t[(i + 1) % 3];
+        if ((v[2] < hh) === (w[2] < hh)) continue;
+        const f = (hh - v[2]) / (w[2] - v[2]);
+        pts.push([v[0] + f * (w[0] - v[0]), v[1] + f * (w[1] - v[1]), hh]);
+      }
+      if (pts.length === 2){
+        if (!levels.has(k)) levels.set(k, []);
+        levels.get(k).push(pts);
+      }
+    }
+  }
+  for (let y = 0; y < ROWS; y++){
+    for (let x = 0; x < COLS; x++){
+      const i = y * (COLS + 1) + x;
+      const a = vertices[i], b = vertices[i + 1], c = vertices[i + COLS + 1], d = vertices[i + COLS + 2];
+      slice(a, b, d);
+      slice(a, d, c);
+    }
+  }
+
+  // 地震波粒子（固定种子，落点稳定）
+  let seed = 4401;
+  function rnd(){ seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; }
+  const dust = Array.from({ length: 1200 }, function(){ return [rnd(), rnd(), rnd()]; });
+
+  let mode = 0, selected = 0, w = 1, h = 1, aim = null, wave = null, visible = true;
+
+  const base = document.createElement('canvas');
+
+  function project(p, raised){
+    if (!raised) return [p[0] * w, p[1] * h];
+    return [(.16 + .63 * p[0] + .15 * p[1]) * w, (.44 - .19 * p[0] + .45 * p[1] - .31 * p[2]) * h];
+  }
+  function lineLayer(raised, muted){
+    ctx.lineJoin = 'round';
+    for (const [k, segments] of levels){
+      const major = k % 5 === 0;
+      ctx.strokeStyle = raised
+        ? (major ? '#94d0dd' : '#5d8caa')
+        : (muted ? (major ? '#33485a' : '#263a4c') : (major ? '#6892a7' : '#3d6076'));
+      ctx.lineWidth = major ? .95 : .55;
+      ctx.beginPath();
+      for (const seg of segments){
+        const p = project(seg[0], raised), q = project(seg[1], raised);
+        ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]);
+      }
+      ctx.stroke();
+    }
+  }
+  function buildBase(){
+    ctx.fillStyle = '#0d1924';
+    ctx.fillRect(0, 0, w, h);
+    lineLayer(false, mode === 1);
+    if (mode === 1){
+      const perimeter = [[0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0]].map(function(p){ return project(p, true); });
+      ctx.beginPath();
+      perimeter.forEach(function(pt, i){ i ? ctx.lineTo(pt[0], pt[1]) : ctx.moveTo(pt[0], pt[1]); });
+      ctx.closePath();
+      ctx.fillStyle = '#162735';
+      ctx.fill();
+      for (let y = 0; y < ROWS; y++){
+        for (let x = COLS - 1; x >= 0; x--){
+          const i = y * (COLS + 1) + x;
+          const a = vertices[i], b = vertices[i + 1], c = vertices[i + COLS + 1], d = vertices[i + COLS + 2];
+          const shade = Math.round(31 + 28 * a[2] + Math.max(-14, Math.min(18, 180 * (b[2] - a[2]) - 130 * (c[2] - a[2]))));
+          ctx.fillStyle = 'rgb(' + shade + ' ' + (shade + 21) + ' ' + (shade + 33) + ')';
+          ctx.beginPath();
+          [a, b, d, c].forEach(function(p, j){ j ? ctx.lineTo.apply(ctx, project(p, true)) : ctx.moveTo.apply(ctx, project(p, true)); });
+          ctx.closePath();
+          ctx.fill();
+        }
+      }
+      lineLayer(true, false);
+    }
+    base.width = canvas.width;
+    base.height = canvas.height;
+    const bctx = base.getContext('2d');
+    bctx.setTransform(1, 0, 0, 1, 0, 0);
+    bctx.clearRect(0, 0, base.width, base.height);
+    bctx.drawImage(canvas, 0, 0);
+  }
+
+  function draw(_dt, now){
+    if (State.degraded) return false;
+    ctx.drawImage(base, 0, 0, w, h);
+
+    if (aim && !reducedNow()){
+      const rad = Math.min(w, h) * .18;
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(aim.x, aim.y, rad, 0, Math.PI * 2);
+      ctx.clip();
+      const glow = ctx.createRadialGradient(aim.x, aim.y, 0, aim.x, aim.y, rad);
+      glow.addColorStop(0, 'rgba(141,220,242,.86)');
+      glow.addColorStop(1, 'rgba(141,220,242,0)');
+      ctx.beginPath();
+      for (const segs of levels.values()){
+        for (const seg of segs){
+          const p = project(seg[0], mode === 1), q = project(seg[1], mode === 1);
+          ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]);
+        }
+      }
+      ctx.strokeStyle = glow;
+      ctx.lineWidth = 1.15;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    if (!mode){
+      ctx.setLineDash([2, 5]);
+      ctx.beginPath();
+      STATIONS.forEach(function(st, i){
+        i ? ctx.lineTo(st[0] * w, st[1] * h) : ctx.moveTo(st[0] * w, st[1] * h);
+      });
+      ctx.strokeStyle = '#abc3cd';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.setLineDash([]);
+      STATIONS.forEach(function(st, i){
+        ctx.fillStyle = i === selected ? '#bcebe0' : '#9cb5c4';
+        ctx.beginPath();
+        ctx.arc(st[0] * w, st[1] * h, i === selected ? 5 : 3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.font = (i === selected ? '500 ' : '400 ') + Math.max(18, Math.min(42, w * .04)) + 'px system-ui, sans-serif';
+        ctx.fillText(years[i].textContent, st[0] * w - 20, st[1] * h - 14);
+      });
+    }
+
+    let busy = false;
+    if (wave){
+      const x = wave.u * w, y = wave.v * h;
+      const reach = Math.hypot(Math.max(x, w - x), Math.max(y, h - y));
+      const progress = (now - wave.start) / 1550;
+      const r = (reach + 70) * progress;
+      if (progress >= 1 || reducedNow()){
+        wave = null;
+      } else {
+        busy = true;
+        ctx.strokeStyle = 'rgba(151,220,250,' + (.38 * (1 - progress)) + ')';
+        ctx.lineWidth = .8;
+        ctx.beginPath();
+        ctx.arc(x, y, Math.max(r, 0), 0, Math.PI * 2);
+        ctx.stroke();
+        for (const d of dust){
+          const dx = d[0] * w - x, dy = d[1] * h - y;
+          const dist = Math.hypot(dx, dy), lag = r - dist;
+          if (lag < -25 || lag > 75) continue;
+          const crest = Math.exp(-((lag / 19) * (lag / 19)));
+          const wake = Math.exp(-(((lag - 31) / 26) * ((lag - 31) / 26)));
+          const shift = (crest * (10 + d[2] * 20) - wake * 5) / Math.max(dist, 1);
+          ctx.globalAlpha = (crest + .27 * wake) * (.4 + .6 * d[2]);
+          ctx.fillStyle = '#bae4f4';
+          ctx.fillRect(x + dx * (1 + shift), y + dy * (1 + shift), 1.1 + d[2], 1.1 + d[2]);
+        }
+        ctx.globalAlpha = 1;
+      }
+    }
+    return busy;
+  }
+
+  function send(u, v){
+    if (reducedNow()) return;
+    wave = { u: u, v: v, start: performance.now() };
+    Hub.wake(draw);
+  }
+  function select(i, echo){
+    if (i === selected && !echo) return;
+    selected = i;
+    years.forEach(function(b, j){ b.setAttribute('aria-pressed', String(j === i)); });
+    statusEl.textContent = '已选 ' + years[i].textContent + ' 年观测站' + (mode ? '' : '，路线高亮到对应站点。');
+    if (echo) send(STATIONS[i][0], STATIONS[i][1]);
+    Hub.wake(draw);
+  }
+
+  years.forEach(function(b, i){
+    b.addEventListener('click', function(){ select(i, true); });
+  });
+
+  tabs.forEach(function(b, i){
+    b.addEventListener('click', function(){
+      mode = i;
+      wave = null;
+      aim = null;
+      tabs.forEach(function(t, j){ t.setAttribute('aria-pressed', String(i === j)); });
+      pulseBtn.hidden = !i;
+      yearsWrap.hidden = !!i;
+      statusEl.textContent = i ? '在浮雕上按一下，地震波从落点传开。' : '指向等高线，或选择年份。';
+      canvas.setAttribute('aria-label', i
+        ? '隆起的海岸浮雕，可以按下发送地震波'
+        : '带虚线考察路线与三个年份站点的等高线地图');
+      buildBase();
+      Hub.wake(draw);
+    });
+  });
+
+  function pointer(e){
+    const b = canvas.getBoundingClientRect();
+    return { x: e.clientX - b.left, y: e.clientY - b.top };
+  }
+  function stationAt(p){
+    return STATIONS.findIndex(function(st){
+      return p.x >= st[0] * w - 24 && p.x <= st[0] * w + 68 && p.y >= st[1] * h - 54 && p.y <= st[1] * h + 10;
+    });
+  }
+
+  canvas.addEventListener('pointermove', function(e){
+    if (e.pointerType === 'touch') return;
+    aim = pointer(e);
+    if (!mode){
+      const idx = stationAt(aim);
+      if (idx >= 0 && idx !== selected) select(idx, true);
+    }
+    Hub.wake(draw);
+  });
+  canvas.addEventListener('pointerleave', function(){ aim = null; Hub.wake(draw); });
+  canvas.addEventListener('pointercancel', function(){ aim = null; Hub.wake(draw); });
+  canvas.addEventListener('pointerdown', function(e){
+    if (!e.isPrimary || e.button !== 0) return;
+    const p = pointer(e);
+    if (mode){
+      send(p.x / w, p.y / h);
+    } else {
+      const idx = stationAt(p);
+      if (idx >= 0) select(idx, true);
+    }
+  });
+  pulseBtn.addEventListener('click', function(){ send(.53, .52); });
+
+  reduced.addEventListener('change', function(){
+    pulseBtn.disabled = reducedNow();
+    wave = null;
+    Hub.wake(draw);
+  });
+  pulseBtn.disabled = reducedNow();
+
+  new ResizeObserver(function(){
+    w = canvas.clientWidth; h = canvas.clientHeight;
+    if (!w || !h) return;
+    const d = State.dpr;
+    canvas.width = Math.round(w * d);
+    canvas.height = Math.round(h * d);
+    ctx.setTransform(d, 0, 0, d, 0, 0);
+    buildBase();
+    Hub.wake(draw);
+  }).observe(canvas);
+
+  new IntersectionObserver(function(entries){
+    visible = entries[0].isIntersecting;
+    if (!visible){ wave = null; aim = null; }
+    Hub.wake(draw);
+  }).observe(canvas);
+
+  document.addEventListener('visibilitychange', function(){
+    if (document.hidden) wave = null;
+    else Hub.wake(draw);
+  });
+  dprListeners.push(function(){ wave = null; Hub.wake(draw); });
+  refreshers.push(function(){ Hub.wake(draw); });
+}
+
+/* ============================================================
+   04 · gradient-border-flashlight（DOM 层）
+   ============================================================ */
+function initFlashlight(){
+  const cards = $$('.note');
+  if (!cards.length) return;
+  const seen = new Set();
+  const capable = matchMedia('(hover:hover) and (pointer:fine) and (forced-colors:none)');
+  const radius = 255;
+  doc.style.setProperty('--radius', radius + 'px');
+  let point = null;
+
+  function paint(){
+    const readings = Array.from(seen).map(function(card){ return [card, card.getBoundingClientRect()]; });
+    for (const pair of readings){
+      const card = pair[0], r = pair[1];
+      const x = point ? point.x - r.left : 0;
+      const y = point ? point.y - r.top : 0;
+      const dx = Math.max(0, -x, x - r.width);
+      const dy = Math.max(0, -y, y - r.height);
+      const near = !!point && capable.matches && Math.hypot(dx, dy) < radius;
+      if (near){
+        card.style.setProperty('--x', x + 'px');
+        card.style.setProperty('--y', y + 'px');
+      }
+      card.classList.toggle('near', near);
+    }
+    return false;
+  }
+  function schedule(){ Hub.wake(paint); }
+
+  const observer = new IntersectionObserver(function(entries){
+    for (const e of entries){
+      if (e.isIntersecting) seen.add(e.target);
+      else { seen.delete(e.target); e.target.classList.remove('near'); }
+    }
+    schedule();
+  });
+  cards.forEach(function(c){ observer.observe(c); });
+
+  document.addEventListener('pointermove', function(e){
+    if (e.pointerType === 'touch' || !capable.matches){
+      if (point){ point = null; schedule(); }
+      return;
+    }
+    point = { x: e.clientX, y: e.clientY };
+    schedule();
+  }, { passive: true });
+  document.addEventListener('scroll', schedule, { capture: true, passive: true });
+  const ro = new ResizeObserver(schedule);
+  cards.forEach(function(c){ ro.observe(c); });
+  doc.addEventListener('pointerleave', function(){ point = null; schedule(); });
+  document.addEventListener('pointercancel', function(){ point = null; schedule(); });
+  window.addEventListener('blur', function(){ point = null; schedule(); });
+  document.addEventListener('visibilitychange', function(){ if (document.hidden){ point = null; schedule(); } });
+  capable.addEventListener('change', function(){ point = null; schedule(); });
+
+  refreshers.push(schedule);
+}
+
+/* ============================================================
+   静态降级演示开关 + 启动
+   ============================================================ */
+const degradeBtn = $('#degradeToggle');
+degradeBtn.addEventListener('click', function(){
+  const on = !doc.classList.contains('force-static');
+  doc.classList.toggle('force-static', on);
+  State.degraded = on;
+  degradeBtn.setAttribute('aria-pressed', String(on));
+  degradeBtn.textContent = on ? '恢复渲染' : '静态降级演示';
+  if (on) Hub.clear();
+  updateHud();
+  if (on) toast('已切到静态降级：WebGL 画布隐藏，改为静态造型');
+  else { wakeAll(); toast('已恢复渲染'); }
+});
+
+reduced.addEventListener('change', updateHud);
+
+(function boot(){
+  State.webglSupported = (typeof THREE !== 'undefined') && glAvailable();
+  if (!State.webglSupported){
+    doc.classList.add('no-webgl');
+    updateHud();
+  } else {
+    try {
+      if (!bootGL()) throw new Error('WebGLRenderer 创建失败');
+      initDissolve();
+      initObjects();
+      wakeAll();
+    } catch (err) {
+      console.error(err);
+      failWebGL('WebGL 初始化失败');
+    }
+  }
+  try { initTopography(); } catch (err) { console.error(err); }
+  try { initFlashlight(); } catch (err) { console.error(err); }
+  updateHud();
+})();
+
+};
+</script>
+</body>
+</html>
